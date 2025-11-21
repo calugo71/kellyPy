@@ -1,0 +1,152 @@
+# Purpose: Display helpers for Rich terminal output
+
+from typing import List
+from rich.console import Console
+from rich.table import Table
+from rich.prompt import Prompt, Confirm
+from ..domain.models.bet import KellyBet, PlacedBet
+from ..domain.models.stats import PerformanceStats
+
+class DisplayHelper:
+    """Helper class for displaying data wtih Rich library"""
+
+    def __init__(self):
+        self.console = Console()
+
+    def show_recommendations_table(self, bets: List, bankroll: float) -> None:
+        """
+            Display bet recommendations in a formatted table.
+
+            Args:
+                bets: LIst of KellyBet recommendations
+                bankroll: total bankroll amount
+        """
+        if not bets:
+            self.console.print("\n[yelow]No Positive EV Bets Found.[/yellow]\n")
+            return
+
+        table = Table(title=f"\n{len(bets)} Recommended Bets", show_lines=True)
+        table.add_column("#", style="dom", width=3)
+        table.add_column("Team", style="cyan")
+        table.add_column("vs", stule="dim", width=3)
+        table.add_column("Book", style="magenta")
+        table.add_column("Odds", justify="right", style="green")
+        table.add_column("Win %", justify="right")
+        table.add_column("EV %", justify="right")
+        table.add_column("Kelly %", justify="right")
+        table.add_column("Bet Size", justify="right", style="bold green")
+
+        for idx, bet, in enumerate(bets, 1):
+            opponent = bet.away_team if bet.recommended_team == bet.home_team else bet.home_team
+            bet_amount = (bet.bet_size_pct / 100) * bankroll
+
+            table.add_row(
+                str(idx),
+                bet.recommended_team,
+                "vs",
+                bet.bookmaker,
+                f"{bet.odds:+.0f}",
+                f"{bet.win_probability * 100:.1f}%",
+                f"{bet.expected_value:.2f}%",
+                f"{bet.bet_size_pct:.2f}%",
+                f"${bet_amount:.2f}"
+            )
+
+        self.console.print(table)
+
+        # Summary
+        total_amount = sum((b.bet_size_pct / 100) * bankroll for b in bets)
+        self.console.print(f"\n[bold]Total Recommended: ${total_amount: .2f}[/bold]")
+        self.console.print(f"Remaining Bankroll: ${bankroll - total_amount:.2f}\n")
+
+    def show_bet_history_table(self, bets: List) -> None:
+        """
+        Display bet history in a formatted table
+        
+        Args:
+            bets: List of PlacedBet records
+        """
+        if not bets:
+            self.console.print("\n[yellow]No bets found.[/yellow]\n")
+            return
+        
+        table = Table(show_lines=True)
+        table.add_column("ID", width=4)
+        table.add_column("Date", width=10)
+        table.add_column("Team", style="cyan")
+        table.add_column("Book", style="magenta")
+        table.add_column("Odds", justify="right")
+        table.add_column("Stake", justify="right")
+        table.add_column("Result", justify="center")
+        table.add_column("P/L", justify="right")
+        
+        for bet in bets:
+            result_color = {
+                'won': 'green',
+                'lost': 'red',
+                'push': 'yellow',
+                'pending': 'dim'
+            }.get(bet.result, 'white')
+            
+            pl_str = f"${bet.profit_loss:+.2f}" if bet.profit_loss is not None else "-"
+            pl_color = 'green' if bet.profit_loss and bet.profit_loss > 0 else 'red' if bet.profit_loss and bet.profit_loss < 0 else 'dim'
+            
+            table.add_row(
+                str(bet.bet_id),
+                bet.placed_at.strftime('%Y-%m-%d'),
+                bet.bet_team,
+                bet.bookmaker,
+                f"{bet.odds:+.0f}",
+                f"${bet.stake:.2f}",
+                f"[{result_color}]{bet.result or 'pending'}[/{result_color}]",
+                f"[{pl_color}]{pl_str}[/{pl_color}]"
+            )
+        
+        self.console.print(table)
+    
+    def show_statistics_panel(self, stats) -> None:
+        """
+        Display performance statistics
+        
+        Args:
+            stats: PerformanceStats object
+        """
+        self.console.print("\n[bold cyan]Performance Statistics[/bold cyan]\n")
+        
+        table = Table(show_header=False, box=None)
+        table.add_column("Metric", style="bold")
+        table.add_column("Value", justify="right", style="cyan")
+        
+        table.add_row("Total Bets", str(stats.total_bets))
+        table.add_row("Wins", f"{stats.wins} ({stats.win_rate:.1f}%)")
+        table.add_row("Losses", str(stats.losses))
+        table.add_row("Pushes", str(stats.pushes))
+        table.add_row("Pending", str(stats.pending))
+        table.add_row("Total Staked", f"${stats.total_staked:,.2f}")
+        
+        pl_color = 'green' if stats.total_profit_loss > 0 else 'red'
+        table.add_row("Total P/L", f"[{pl_color}]${stats.total_profit_loss:+,.2f}[/{pl_color}]")
+        
+        roi_color = 'green' if stats.roi > 0 else 'red'
+        table.add_row("ROI", f"[{roi_color}]{stats.roi:+.2f}%[/{roi_color}]")
+        table.add_row("Avg P/L per Bet", f"${stats.avg_profit_per_bet:.2f}")
+        
+        self.console.print(table)
+        self.console.print()
+    
+    def prompt_bet_selection(self) -> str:
+        """Prompt user to select a bet number"""
+        return Prompt.ask("\nEnter bet number to record (or 'done')")
+    
+    def prompt_stake_amount(self, suggested: float) -> float:
+        """Prompt user for stake amount"""
+        stake_input = Prompt.ask(f"Enter stake amount", default=f"{suggested:.2f}")
+        return float(stake_input)
+    
+    def prompt_bet_result(self) -> str:
+        """Prompt user for bet result"""
+        return Prompt.ask("  Result", choices=['won', 'lost', 'push', 'skip'], default='skip')
+    
+    def confirm_action(self, message: str) -> bool:
+        """Ask user for confirmation"""
+        return Confirm.ask(message)
