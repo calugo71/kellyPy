@@ -25,4 +25,13 @@ class PlacedBet(BaseModel):
     home_team: str
     away_team: str
     commence_time: datetime
-    
+    bet_team: str
+    bookmaker: str
+    odds: float
+    stake: float
+    win_probability: float
+    expected_value: float
+    placed_at: datetime = Field(default_factory=datetime.now)
+    retult: Optional[str] = None # 'won', 'lost', 'pushed', 'pending'
+    profit_loss: Optional[float] = None
+    settled_at: Optional[datetime] = None
