@@ -3,8 +3,8 @@
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from contextlib import contextmanager
-from ....domain.models.stats import PerformanceStats
-from ....config.settings import settings
+from betting.domain.models.stats import PerformanceStats
+from betting.config.settings import settings
 
 
 class StatsRepository:
@@ -46,5 +46,5 @@ class StatsRepository:
                     FROM bets
                 """)
                 row = dict(cur.fetchone())
-                from ...domain.models.stats import PerformanceStats
+                from betting.domain.models.stats import PerformanceStats
                 return PerformanceStats(**row)

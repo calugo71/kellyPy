@@ -2,7 +2,7 @@
 
 import psycopg2
 from rich.console import Console
-from ...config.settings import settings
+from betting.config.settings import settings
 
 
 class DatabaseConnection:

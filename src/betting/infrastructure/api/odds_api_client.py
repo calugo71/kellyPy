@@ -3,8 +3,8 @@
 from typing import List, Dict
 import aiohttp
 from rich.console import Console
-from ...domain.models.game import Game, BookmakerOdds
-from ...config.settings import settings
+from betting.domain.models.game import Game, BookmakerOdds
+from betting.config.settings import settings
 
 
 class OddsAPIClient:

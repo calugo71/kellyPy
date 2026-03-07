@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from contextlib import contextmanager
-from ....domain.models.bet import PlacedBet
-from ....config.settings import settings
+from betting.domain.models.bet import PlacedBet
+from betting.config.settings import settings
 
 
 class BetRepository:
@@ -70,7 +70,7 @@ class BetRepository:
                     ORDER BY commence_time ASC
                 """)
                 rows = cur.fetchall()
-                from ...domain.models.bet import PlacedBet
+                from betting.domain.models.bet import PlacedBet
                 return [PlacedBet(**dict(row)) for row in rows]
     
     def update_result(self, bet_id: int, result: str, profit_loss: float) -> None:
@@ -105,5 +105,5 @@ class BetRepository:
                 
                 cur.execute(query, params)
                 rows = cur.fetchall()
-                from ...domain.models.bet import PlacedBet
+                from betting.domain.models.bet import PlacedBet
                 return [PlacedBet(**dict(row)) for row in rows]
