@@ -22,13 +22,13 @@ class DisplayHelper:
                 bankroll: total bankroll amount
         """
         if not bets:
-            self.console.print("\n[yelow]No Positive EV Bets Found.[/yellow]\n")
+            self.console.print("\n[yellow]No Positive EV Bets Found.[/yellow]\n")
             return
 
         table = Table(title=f"\n{len(bets)} Recommended Bets", show_lines=True)
-        table.add_column("#", style="dom", width=3)
+        table.add_column("#", style="dim", width=3)
         table.add_column("Team", style="cyan")
-        table.add_column("vs", stule="dim", width=3)
+        table.add_column("vs", style="dim", width=3)
         table.add_column("Book", style="magenta")
         table.add_column("Odds", justify="right", style="green")
         table.add_column("Win %", justify="right")
@@ -36,7 +36,7 @@ class DisplayHelper:
         table.add_column("Kelly %", justify="right")
         table.add_column("Bet Size", justify="right", style="bold green")
 
-        for idx, bet, in enumerate(bets, 1):
+        for idx, bet in enumerate(bets, 1):
             opponent = bet.away_team if bet.recommended_team == bet.home_team else bet.home_team
             bet_amount = (bet.bet_size_pct / 100) * bankroll
 
@@ -56,7 +56,7 @@ class DisplayHelper:
 
         # Summary
         total_amount = sum((b.bet_size_pct / 100) * bankroll for b in bets)
-        self.console.print(f"\n[bold]Total Recommended: ${total_amount: .2f}[/bold]")
+        self.console.print(f"\n[bold]Total Recommended: ${total_amount:.2f}[/bold]")
         self.console.print(f"Remaining Bankroll: ${bankroll - total_amount:.2f}\n")
 
     def show_bet_history_table(self, bets: List) -> None:

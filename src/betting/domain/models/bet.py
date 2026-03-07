@@ -32,6 +32,6 @@ class PlacedBet(BaseModel):
     win_probability: float
     expected_value: float
     placed_at: datetime = Field(default_factory=datetime.now)
-    retult: Optional[str] = None # 'won', 'lost', 'pushed', 'pending'
+    result: Optional[str] = None  # 'won', 'lost', 'push', 'pending'
     profit_loss: Optional[float] = None
     settled_at: Optional[datetime] = None

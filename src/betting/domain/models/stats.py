@@ -7,7 +7,7 @@ class PerformanceStats(BaseModel):
     total_bets: int = 0
     wins: int = 0
     losses: int = 0
-    pushed: int = 0
+    pushes: int = 0
     pending: int = 0
     total_staked: float = 0.0
     total_profit_loss: float = 0.0
@@ -20,6 +20,6 @@ class PerformanceStats(BaseModel):
         return (self.wins / settled * 100) if settled > 0 else 0.00
 
     @property
-    def roi(self)
+    def roi(self) -> float:
         """Calculate ROI Percentage"""
         return (self.total_profit_loss / self.total_staked * 100) if self.total_staked > 0 else 0.00

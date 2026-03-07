@@ -74,13 +74,13 @@ class KellyCalculator:
                 # Check home team
                 home_decimal = american_to_decimal(odds_data.home_odds)
                 home_kelly = calculate_kelly_criterion(
-                    true_probs["home"], 
-                    home_decimal, 
+                    true_probs["home"],
+                    home_decimal,
                     self.kelly_fraction
                 )
-                
+
                 if home_kelly > 0.01:  # Minimum 1% bet threshold
-                    home_ev = (true_probs["home"] * (home_decimal - 1)) - (1 - true_probs["home"])
+                    home_ev = (true_probs["home"] * home_decimal) - 1
                     recommendations.append(KellyBet(
                         game_id=game.game_id,
                         home_team=game.home_team,
@@ -92,6 +92,30 @@ class KellyCalculator:
                         win_probability=true_probs["home"],
                         kelly_fraction=self.kelly_fraction,
                         bet_size_pct=home_kelly * 100,
+                        expected_value=home_ev * 100
+                    ))
+
+                # Check away team
+                away_decimal = american_to_decimal(odds_data.away_odds)
+                away_kelly = calculate_kelly_criterion(
+                    true_probs["away"],
+                    away_decimal,
+                    self.kelly_fraction
+                )
+
+                if away_kelly > 0.01:  # Minimum 1% bet threshold
+                    away_ev = (true_probs["away"] * away_decimal) - 1
+                    recommendations.append(KellyBet(
+                        game_id=game.game_id,
+                        home_team=game.home_team,
+                        away_team=game.away_team,
+                        commence_time=game.commence_time,
+                        recommended_team=game.away_team,
+                        bookmaker=book_name,
+                        odds=odds_data.away_odds,
+                        win_probability=true_probs["away"],
+                        kelly_fraction=self.kelly_fraction,
+                        bet_size_pct=away_kelly * 100,
                         expected_value=away_ev * 100
                     ))
         
