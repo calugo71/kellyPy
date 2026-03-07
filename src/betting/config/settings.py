@@ -8,20 +8,20 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables"""
 
     # The Odds API
-    ODDS_API_KEY: str = "your_api_key_here"
-    ODDS_API_BASE_URL: str = "https://api.the-odds-api.com/v4"
+    ODDS_API_KEY: str
+    ODDS_API_BASE_URL: str
     
     # Database
-    DB_NAME: str = "kelly_bets"
-    DB_USER: str = "postgres"
-    DB_PASSWORD: str = "postgres"
-    DB_HOST: str = "localhost"
-    DB_PORT: str = "5432"
+    DB_NAME: str
+    DB_USER: str
+    DB_PASSWORD: str
+    DB_HOST: str
+    DB_PORT: str
     
     # Defaults
-    DEFAULT_BANKROLL: float = 1000.0
-    DEFAULT_KELLY_FRACTION: float = 0.25
-    DEFAULT_MIN_EV: float = 1.0
+    DEFAULT_BANKROLL: float
+    DEFAULT_KELLY_FRACTION: float
+    DEFAULT_MIN_EV: float
     
     class Config:
         env_file = ".env"
