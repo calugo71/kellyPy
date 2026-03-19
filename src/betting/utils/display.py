@@ -5,6 +5,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.prompt import Prompt, Confirm
 from ..domain.models.bet import KellyBet, PlacedBet
+from ..domain.models.pick import ResolvedPick
 from ..domain.models.stats import PerformanceStats
 
 class DisplayHelper:
@@ -147,6 +148,54 @@ class DisplayHelper:
         """Prompt user for bet result"""
         return Prompt.ask("  Result", choices=['won', 'lost', 'push', 'skip'], default='skip')
     
+    def show_third_party_picks_table(
+        self, picks: List[ResolvedPick], confidence: float = 0.60
+    ) -> None:
+        """
+        Display third-party picks with per-book odds and Kelly bet sizes.
+
+        Args:
+            picks: List of ResolvedPick objects
+            confidence: Win probability used for Kelly sizing
+        """
+        if not picks:
+            self.console.print("\n[yellow]No third-party picks resolved.[/yellow]\n")
+            return
+
+        title = f"\nThird Party Picks ({confidence * 100:.0f}% Confidence)"
+        table = Table(title=title, show_lines=True)
+        table.add_column("#", style="dim", width=3)
+        table.add_column("Sport", width=5)
+        table.add_column("Game", style="cyan")
+        table.add_column("Pick", style="bold")
+        table.add_column("DraftKings", justify="right")
+        table.add_column("FanDuel", justify="right")
+        table.add_column("Caesars", justify="right")
+        table.add_column("BetMGM", justify="right")
+
+        book_keys = ["draftkings", "fanduel", "caesars", "betmgm"]
+
+        for idx, rp in enumerate(picks, 1):
+            game_display = f"{rp.away_team} @ {rp.home_team}"
+            # Shorten team names for display
+            away_short = rp.away_team.split()[-1] if rp.away_team else ""
+            home_short = rp.home_team.split()[-1] if rp.home_team else ""
+            game_short = f"{away_short} @ {home_short}"
+
+            cells = [str(idx), rp.pick.sport.upper(), game_short, rp.display_label]
+
+            for bk in book_keys:
+                if bk in rp.book_odds:
+                    odds = rp.book_odds[bk]
+                    bet = rp.book_bet_size.get(bk, 0)
+                    cells.append(f"{odds:+.0f} -> ${bet:.2f}")
+                else:
+                    cells.append("--")
+
+            table.add_row(*cells)
+
+        self.console.print(table)
+
     def confirm_action(self, message: str) -> bool:
         """Ask user for confirmation"""
         return Confirm.ask(message)

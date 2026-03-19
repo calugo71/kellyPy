@@ -63,14 +63,10 @@ def analyze(sport, bankroll, kelly_fraction, min_ev, bookmakers):
     console.print(f"Kelly Fraction: {service.kelly_fraction}")
     console.print(f"Min EV: {service.min_ev}%")
 
-    if sport == 'mlb':
-        bets = asyncio.run(service.analyze_mlb())
-    elif sport == 'nba':
-        bets = asyncio.run(service.analyze_nba())
-    else:
-        bets = asyncio.run(service.analyze_all())
-
+    bets, third_party = asyncio.run(service.analyze_with_picks(sport))
     service.display_recommendations(bets)
+    if third_party:
+        service.display_third_party_picks(third_party)
 
 
 @cli.command()

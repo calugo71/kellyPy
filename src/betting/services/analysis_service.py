@@ -7,9 +7,11 @@ from rich.console import Console
 from ..config.settings import settings
 from ..domain.kelly_calculator import KellyCalculator
 from ..domain.models.bet import KellyBet, PlacedBet
+from ..domain.models.pick import ResolvedPick
 from ..infrastructure.api.odds_api_client import OddsAPIClient
 from ..infrastructure.database.repositories.bet_repository import BetRepository
 from ..infrastructure.database.repositories.stats_repository import StatsRepository
+from .picks_service import load_picks, resolve_picks
 from ..utils.display import DisplayHelper
 
 
@@ -115,9 +117,51 @@ class AnalysisService:
         )
         return filtered
 
+    async def analyze_with_picks(self, sport: str = "all"):
+        """
+        Run existing analysis + third-party picks in parallel.
+
+        Args:
+            sport: 'mlb', 'nba', or 'all'
+
+        Returns:
+            Tuple of (List[KellyBet], List[ResolvedPick])
+        """
+        # Build the main analysis coroutine
+        if sport == "mlb":
+            analyze_coro = self.analyze_mlb()
+        elif sport == "nba":
+            analyze_coro = self.analyze_nba()
+        else:
+            analyze_coro = self.analyze_all()
+
+        # Build the picks coroutine
+        picks = load_picks()
+        if picks:
+            self.console.print(f"\n[cyan]Resolving {len(picks)} third-party pick(s)...[/cyan]")
+            picks_coro = resolve_picks(
+                picks,
+                self.api_client,
+                win_prob=settings.THIRD_PARTY_WIN_PROB,
+                kelly_fraction=self.kelly_fraction,
+                bankroll=self.bankroll,
+            )
+            bets, resolved = await asyncio.gather(analyze_coro, picks_coro)
+        else:
+            bets = await analyze_coro
+            resolved = []
+
+        return bets, resolved
+
     def display_recommendations(self, bets: List[KellyBet]) -> None:
         """Display bet recommendations using Rich tables"""
         self.display.show_recommendations_table(bets, self.bankroll)
+
+    def display_third_party_picks(self, resolved: List[ResolvedPick]) -> None:
+        """Display third-party picks using Rich tables"""
+        self.display.show_third_party_picks_table(
+            resolved, confidence=settings.THIRD_PARTY_WIN_PROB
+        )
 
     def record_bet(self, bet: KellyBet, stake: float) -> PlacedBet:
         """

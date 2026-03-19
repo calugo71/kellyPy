@@ -48,3 +48,6 @@ htmlcov/
 
 # Local scripts with credentials
 scripts/
+
+# API response cache
+data/cache/

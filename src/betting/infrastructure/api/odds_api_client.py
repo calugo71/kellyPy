@@ -1,19 +1,21 @@
 # PURPOSE: Client for The Odds API
 
-from typing import List, Dict
+from typing import List, Dict, Optional
 import aiohttp
 from rich.console import Console
 from betting.domain.models.game import Game, BookmakerOdds
 from betting.config.settings import settings
+from betting.infrastructure.api.api_cache import ApiCache
 
 
 class OddsAPIClient:
     """Client for The Odds API"""
-    
+
     def __init__(self, api_key: str = None):
         self.api_key = api_key or settings.ODDS_API_KEY
         self.base_url = settings.ODDS_API_BASE_URL
         self.console = Console()
+        self.cache = ApiCache()
     
     async def fetch_mlb_h2h_odds(self, bookmakers: List[str]) -> List:
         """
@@ -139,3 +141,121 @@ class OddsAPIClient:
                 ))
         
         return games
+
+    async def fetch_events(self, sport_key: str) -> List[Dict]:
+        """
+        Fetch events for a sport (FREE endpoint, no quota cost).
+
+        Args:
+            sport_key: Odds API sport key (e.g. 'baseball_mlb')
+
+        Returns:
+            List of event dicts
+        """
+        cached = self.cache.get(sport_key, "events")
+        if cached is not None:
+            return cached
+
+        url = f"{self.base_url}/sports/{sport_key}/events"
+        params = {"apiKey": self.api_key}
+
+        async with aiohttp.ClientSession() as session:
+            try:
+                async with session.get(url, params=params) as response:
+                    if response.status != 200:
+                        self.console.print(f"[red]API Error fetching events: {response.status}[/red]")
+                        return []
+                    data = await response.json()
+                    self.cache.put(data, sport_key, "events")
+                    return data
+            except Exception as e:
+                self.console.print(f"[red]Error fetching events: {e}[/red]")
+                return []
+
+    async def fetch_game_odds(
+        self, sport_key: str, markets: str, bookmakers: List[str]
+    ) -> List[Dict]:
+        """
+        Fetch game-level odds (h2h, spreads, totals) for a sport.
+
+        Args:
+            sport_key: Odds API sport key
+            markets: Comma-separated market keys (e.g. 'h2h,spreads,totals')
+            bookmakers: List of bookmaker keys
+
+        Returns:
+            Raw list of event dicts with odds
+        """
+        cache_key = markets.replace(",", "_")
+        cached = self.cache.get(sport_key, cache_key)
+        if cached is not None:
+            return cached
+
+        url = f"{self.base_url}/sports/{sport_key}/odds/"
+        params = {
+            "apiKey": self.api_key,
+            "regions": "us",
+            "markets": markets,
+            "oddsFormat": "american",
+            "bookmakers": ",".join(bookmakers),
+        }
+
+        async with aiohttp.ClientSession() as session:
+            try:
+                async with session.get(url, params=params) as response:
+                    if response.status != 200:
+                        self.console.print(f"[red]API Error fetching game odds: {response.status}[/red]")
+                        return []
+                    data = await response.json()
+                    self.cache.put(data, sport_key, cache_key)
+                    return data
+            except Exception as e:
+                self.console.print(f"[red]Error fetching game odds: {e}[/red]")
+                return []
+
+    async def fetch_event_odds(
+        self,
+        sport_key: str,
+        event_id: str,
+        markets: str,
+        bookmakers: List[str],
+    ) -> Optional[Dict]:
+        """
+        Fetch odds for a specific event (used for player props).
+
+        Args:
+            sport_key: Odds API sport key
+            event_id: Event ID
+            markets: Comma-separated market keys
+            bookmakers: List of bookmaker keys
+
+        Returns:
+            Event dict with odds or None
+        """
+        cached = self.cache.get(sport_key, markets, event_id)
+        if cached is not None:
+            return cached
+
+        url = f"{self.base_url}/sports/{sport_key}/events/{event_id}/odds"
+        params = {
+            "apiKey": self.api_key,
+            "regions": "us",
+            "markets": markets,
+            "oddsFormat": "american",
+            "bookmakers": ",".join(bookmakers),
+        }
+
+        async with aiohttp.ClientSession() as session:
+            try:
+                async with session.get(url, params=params) as response:
+                    if response.status != 200:
+                        self.console.print(
+                            f"[red]API Error fetching event odds ({event_id}): {response.status}[/red]"
+                        )
+                        return None
+                    data = await response.json()
+                    self.cache.put(data, sport_key, markets, event_id)
+                    return data
+            except Exception as e:
+                self.console.print(f"[red]Error fetching event odds: {e}[/red]")
+                return None

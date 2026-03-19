@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     DEFAULT_BANKROLL: float = 1000.0
     DEFAULT_KELLY_FRACTION: float = 0.25
     DEFAULT_MIN_EV: float = 1.0
+
+    # Third-party picks
+    THIRD_PARTY_WIN_PROB: float = 0.60
     
     class Config:
         env_file = ".env"
