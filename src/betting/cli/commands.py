@@ -6,7 +6,9 @@ from rich.console import Console
 
 from ..config.settings import settings
 from ..services.analysis_service import AnalysisService
+from ..services.book_service import BookService
 from ..infrastructure.database.repositories.connection import DatabaseConnection
+from ..utils.display import DisplayHelper
 
 
 console = Console()
@@ -17,8 +19,8 @@ console = Console()
 def cli():
     """Kelly Criterion Sports Betting Analyzer
 
-    Analyze MLB and NBA games for positive expected value betting opportunities
-    using the Kelly Criterion for optimal bet sizing.
+    Analyze MLB, NBA, NFL, NHL, and NCAAF games for positive expected value
+    betting opportunities using the Kelly Criterion for optimal bet sizing.
     """
     pass
 
@@ -37,7 +39,7 @@ def init_db():
 
 
 @cli.command()
-@click.option('--sport', '-s', type=click.Choice(['mlb', 'nba', 'all']), default='all',
+@click.option('--sport', '-s', type=click.Choice(['mlb', 'nba', 'nfl', 'nhl', 'ncaaf', 'all']), default='all',
               help='Sport to analyze (default: all)')
 @click.option('--bankroll', '-b', type=float, default=None,
               help=f'Total bankroll (default: ${settings.DEFAULT_BANKROLL:.0f})')
@@ -70,7 +72,7 @@ def analyze(sport, bankroll, kelly_fraction, min_ev, bookmakers):
 
 
 @cli.command()
-@click.option('--sport', '-s', type=click.Choice(['mlb', 'nba', 'all']), default='all',
+@click.option('--sport', '-s', type=click.Choice(['mlb', 'nba', 'nfl', 'nhl', 'ncaaf', 'all']), default='all',
               help='Sport to analyze')
 @click.option('--bankroll', '-b', type=float, default=None,
               help='Total bankroll')
@@ -78,12 +80,10 @@ def track(sport, bankroll):
     """Analyze games and interactively record placed bets."""
     service = AnalysisService(bankroll=bankroll)
 
-    if sport == 'mlb':
-        bets = asyncio.run(service.analyze_mlb())
-    elif sport == 'nba':
-        bets = asyncio.run(service.analyze_nba())
-    else:
+    if sport == 'all':
         bets = asyncio.run(service.analyze_all())
+    else:
+        bets = asyncio.run(service.analyze_sport(sport))
 
     if not bets:
         return
@@ -148,9 +148,46 @@ def history(days, result):
 
 @cli.command()
 def stats():
-    """Show betting performance statistics."""
+    """Show betting performance statistics and financial dashboard."""
     service = AnalysisService()
     service.show_statistics()
+
+
+@cli.command()
+@click.argument('book')
+@click.argument('amount', type=float)
+@click.option('--note', '-n', type=str, default=None, help='Optional note')
+def deposit(book, amount, note):
+    """Record a deposit to a sportsbook (book: dk/fd/mg/cz)."""
+    try:
+        book_service = BookService()
+        book_service.record_deposit(book, amount, note)
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise click.Abort()
+
+
+@cli.command()
+@click.argument('book')
+@click.argument('amount', type=float)
+@click.option('--note', '-n', type=str, default=None, help='Optional note')
+def withdraw(book, amount, note):
+    """Record a withdrawal from a sportsbook (book: dk/fd/mg/cz)."""
+    try:
+        book_service = BookService()
+        book_service.record_withdrawal(book, amount, note)
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise click.Abort()
+
+
+@cli.command()
+def balances():
+    """Show current balance for each sportsbook."""
+    book_service = BookService()
+    display = DisplayHelper()
+    balances = book_service.get_book_balances()
+    display.show_balances_table(balances)
 
 
 if __name__ == '__main__':

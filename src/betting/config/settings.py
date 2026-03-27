@@ -25,6 +25,21 @@ class Settings(BaseSettings):
 
     # Third-party picks
     THIRD_PARTY_WIN_PROB: float = 0.60
+
+    # Supported sportsbooks
+    SUPPORTED_BOOKS: list = ['draftkings', 'fanduel', 'betmgm', 'caesars']
+    BOOK_SHORT_CODES: dict = {
+        'dk': 'draftkings',
+        'fd': 'fanduel',
+        'mg': 'betmgm',
+        'cz': 'caesars',
+    }
+    BOOK_DISPLAY_NAMES: dict = {
+        'draftkings': 'DraftKings',
+        'fanduel': 'FanDuel',
+        'betmgm': 'BetMGM',
+        'caesars': 'Caesars',
+    }
     
     class Config:
         env_file = ".env"

@@ -17,18 +17,19 @@ class OddsAPIClient:
         self.console = Console()
         self.cache = ApiCache()
     
-    async def fetch_mlb_h2h_odds(self, bookmakers: List[str]) -> List:
+    async def fetch_h2h_odds(self, sport_key: str, bookmakers: List[str]) -> List:
         """
-        Fetch mlb h2h odds from The Odds API
-        
+        Fetch h2h odds for any sport from The Odds API
+
         Args:
+            sport_key: Odds API sport key (e.g. 'baseball_mlb', 'icehockey_nhl')
             bookmakers: List of bookmaker keys to fetch odds from
-        
+
         Returns:
             List of Game objects with odds
         """
-        url = f"{self.base_url}/sports/baseball_mlb/odds/"
-        
+        url = f"{self.base_url}/sports/{sport_key}/odds/"
+
         params = {
             'apiKey': self.api_key,
             'regions': 'us',
@@ -36,62 +37,32 @@ class OddsAPIClient:
             'oddsFormat': 'american',
             'bookmakers': ','.join(bookmakers)
         }
-        
+
         async with aiohttp.ClientSession() as session:
             try:
                 async with session.get(url, params=params) as response:
                     if response.status == 401:
                         self.console.print("[red]Invalid API key. Check ODDS_API_KEY.[/red]")
                         return []
-                    
+
                     if response.status != 200:
                         self.console.print(f"[red]API Error: {response.status}[/red]")
                         return []
-                    
+
                     data = await response.json()
                     return self._parse_odds_response(data)
-                    
+
             except Exception as e:
                 self.console.print(f"[red]Error fetching odds: {str(e)}[/red]")
                 return []
 
+    async def fetch_mlb_h2h_odds(self, bookmakers: List[str]) -> List:
+        """Fetch MLB h2h odds (convenience wrapper)."""
+        return await self.fetch_h2h_odds("baseball_mlb", bookmakers)
+
     async def fetch_nba_h2h_odds(self, bookmakers: List[str]) -> List:
-        """
-        Fetch nba h2h odds from The Odds API
-        
-        Args:
-            bookmakers: List of bookmaker keys to fetch odds from
-        
-        Returns:
-            List of Game objects with odds
-        """
-        url = f"{self.base_url}/sports/basketball_nba/odds/"
-        
-        params = {
-            'apiKey': self.api_key,
-            'regions': 'us',
-            'markets': 'h2h',
-            'oddsFormat': 'american',
-            'bookmakers': ','.join(bookmakers)
-        }
-        
-        async with aiohttp.ClientSession() as session:
-            try:
-                async with session.get(url, params=params) as response:
-                    if response.status == 401:
-                        self.console.print("[red]Invalid API key. Check ODDS_API_KEY.[/red]")
-                        return []
-                    
-                    if response.status != 200:
-                        self.console.print(f"[red]API Error: {response.status}[/red]")
-                        return []
-                    
-                    data = await response.json()
-                    return self._parse_odds_response(data)
-                    
-            except Exception as e:
-                self.console.print(f"[red]Error fetching odds: {str(e)}[/red]")
-                return []
+        """Fetch NBA h2h odds (convenience wrapper)."""
+        return await self.fetch_h2h_odds("basketball_nba", bookmakers)
     
     def _parse_odds_response(self, data: List[Dict]) -> List:
         """

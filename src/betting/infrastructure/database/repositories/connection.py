@@ -39,12 +39,29 @@ class DatabaseConnection:
                     )
                 """)
                 
+                # Create transactions table
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS transactions (
+                        txn_id SERIAL PRIMARY KEY,
+                        book VARCHAR(100) NOT NULL,
+                        txn_type VARCHAR(20) NOT NULL,
+                        amount DECIMAL(10, 2) NOT NULL,
+                        note TEXT,
+                        txn_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT chk_book CHECK (book IN ('draftkings', 'fanduel', 'betmgm', 'caesars')),
+                        CONSTRAINT chk_txn_type CHECK (txn_type IN ('deposit', 'withdrawal'))
+                    )
+                """)
+
                 # Create indexes
                 cur.execute("""
                     CREATE INDEX IF NOT EXISTS idx_bets_placed_at ON bets(placed_at DESC)
                 """)
                 cur.execute("""
                     CREATE INDEX IF NOT EXISTS idx_bets_result ON bets(result)
+                """)
+                cur.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_transactions_book ON transactions(book)
                 """)
                 
                 conn.commit()

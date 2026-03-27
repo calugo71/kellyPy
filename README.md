@@ -1,6 +1,6 @@
 # kellyPy
 
-Kelly Criterion sports betting analyzer for MLB and NBA. Calculates optimal bet sizing based on expected value.
+Kelly Criterion sports betting analyzer for MLB, NBA, NFL, NHL, and NCAAF. Tracks per-book bankrolls (DraftKings, FanDuel, BetMGM, Caesars) with deposits, withdrawals, and bet results. Calculates optimal bet sizing based on each book's actual balance.
 
 ## Setup
 
@@ -26,6 +26,9 @@ kelly-betting init-db
 kelly-betting analyze
 kelly-betting analyze --sport nba
 kelly-betting analyze --sport mlb
+kelly-betting analyze --sport nfl
+kelly-betting analyze --sport nhl
+kelly-betting analyze --sport ncaaf
 kelly-betting analyze --bankroll 5000
 kelly-betting analyze --kelly-fraction 0.25
 kelly-betting analyze --min-ev 2.0
@@ -33,6 +36,14 @@ kelly-betting analyze -m draftkings,fanduel
 
 # Third-party picks are automatically included when data/third_party_picks.json exists
 # They display as a separate grid below the main recommendations
+
+# Manage book bankrolls (books: dk, fd, mg, cz)
+kelly-betting deposit dk 500
+kelly-betting deposit fd 500 --note "Initial deposit"
+kelly-betting withdraw cz 100
+
+# View per-book balances
+kelly-betting balances
 
 # Track bets interactively
 kelly-betting track
@@ -46,7 +57,7 @@ kelly-betting history
 kelly-betting history --days 7
 kelly-betting history --result won
 
-# View performance statistics
+# View financial dashboard (balances, record, ROI, yesterday's P/L)
 kelly-betting stats
 
 # Show help
@@ -86,7 +97,7 @@ Add picks from X/Discord to `data/third_party_picks.json` (date auto-assigned to
 
 Supported markets: `moneyline`, `spread`, `total`, `points`, `rebounds`, `assists`, `pra`, `threes`, `blocks`, `steals`, `strikeouts`, and more (see `market_mapping.py`).
 
-When `analyze` runs, picks are resolved against all 4 books (DraftKings, FanDuel, Caesars, BetMGM) at a fixed 60% win probability, and Kelly-recommended bet sizes are shown in a separate grid. API responses are cached daily in `data/cache/` to conserve the free-tier quota.
+When `analyze` runs, picks are resolved against all 4 books (DraftKings, FanDuel, Caesars, BetMGM) at a fixed 60% win probability. Kelly bet sizes are calculated using each book's actual balance (deposits - withdrawals + bet P/L). API responses are cached daily in `data/cache/` to conserve the free-tier quota.
 
 ## Architecture
 
@@ -98,14 +109,15 @@ src/betting/
 │   ├── kelly_calculator.py  # Kelly Criterion logic
 │   ├── market_mapping.py    # Market shorthand -> API key mappings
 │   ├── team_mapping.py      # Team abbreviation resolution
-│   └── models/              # Data models (bet, game, pick, stats)
+│   └── models/              # Data models (bet, game, pick, stats, transaction)
 ├── infrastructure/
 │   ├── api/
 │   │   ├── odds_api_client.py  # The Odds API client
 │   │   └── api_cache.py        # Daily file-based API cache
-│   └── database/            # PostgreSQL repositories
+│   └── database/            # PostgreSQL repositories (bets, transactions, stats)
 ├── services/
 │   ├── analysis_service.py  # Orchestration layer
+│   ├── book_service.py      # Per-book bankroll management
 │   └── picks_service.py     # Third-party picks resolution
 └── utils/
     ├── display.py           # Rich terminal output

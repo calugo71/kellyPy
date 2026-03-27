@@ -6,7 +6,8 @@ from rich.table import Table
 from rich.prompt import Prompt, Confirm
 from ..domain.models.bet import KellyBet, PlacedBet
 from ..domain.models.pick import ResolvedPick
-from ..domain.models.stats import PerformanceStats
+from ..domain.models.stats import PerformanceStats, DashboardStats
+from ..config.settings import settings
 
 class DisplayHelper:
     """Helper class for displaying data wtih Rich library"""
@@ -195,6 +196,94 @@ class DisplayHelper:
             table.add_row(*cells)
 
         self.console.print(table)
+
+    def show_dashboard(self, dashboard: DashboardStats) -> None:
+        """Display full financial dashboard."""
+        self.console.print("\n[bold cyan]Financial Dashboard[/bold cyan]\n")
+
+        # Yesterday's P/L one-liner
+        ypl = dashboard.yesterday_pl
+        ypl_color = 'green' if ypl > 0 else 'red' if ypl < 0 else 'dim'
+        parts = []
+        for book, bb in dashboard.books.items():
+            if bb.yesterday_pl != 0:
+                name = settings.BOOK_DISPLAY_NAMES.get(book, book)
+                parts.append(f"{name} {bb.yesterday_pl:+.2f}")
+        ypl_detail = f" ({', '.join(parts)})" if parts else ""
+        self.console.print(
+            f"Yesterday's P/L: [{ypl_color}]${ypl:+,.2f}[/{ypl_color}]{ypl_detail}\n"
+        )
+
+        # Book Balances table
+        table = Table(title="Book Balances", show_lines=True)
+        table.add_column("Book", style="cyan")
+        table.add_column("Balance", justify="right", style="bold")
+        table.add_column("Deposited", justify="right")
+        table.add_column("Withdrawn", justify="right")
+        table.add_column("Bet P/L", justify="right")
+        table.add_column("Record", justify="right")
+
+        for book in settings.SUPPORTED_BOOKS:
+            if book not in dashboard.books:
+                continue
+            bb = dashboard.books[book]
+            name = settings.BOOK_DISPLAY_NAMES.get(book, book)
+            bal_color = 'green' if bb.current_balance > 0 else 'red' if bb.current_balance < 0 else 'dim'
+            pl_color = 'green' if bb.bet_profit_loss > 0 else 'red' if bb.bet_profit_loss < 0 else 'dim'
+            record = f"{bb.wins}-{bb.losses}" + (f"-{bb.pushes}" if bb.pushes else "")
+            table.add_row(
+                name,
+                f"[{bal_color}]${bb.current_balance:,.2f}[/{bal_color}]",
+                f"${bb.total_deposited:,.2f}",
+                f"${bb.total_withdrawn:,.2f}",
+                f"[{pl_color}]${bb.bet_profit_loss:+,.2f}[/{pl_color}]",
+                record,
+            )
+
+        self.console.print(table)
+
+        # Summary
+        self.console.print()
+        net_color = 'green' if dashboard.net > 0 else 'red' if dashboard.net < 0 else 'dim'
+        roi_color = 'green' if dashboard.roi > 0 else 'red' if dashboard.roi < 0 else 'dim'
+        record = f"{dashboard.total_wins}-{dashboard.total_losses}"
+        if dashboard.total_pushes:
+            record += f"-{dashboard.total_pushes}"
+        win_pct = f" ({dashboard.win_pct:.1f}%)" if (dashboard.total_wins + dashboard.total_losses) > 0 else ""
+
+        self.console.print(f"Total Liquid:     ${dashboard.total_liquid:,.2f}")
+        self.console.print(f"Total Deposited:  ${dashboard.total_deposited:,.2f}")
+        self.console.print(f"Total Withdrawn:  ${dashboard.total_withdrawn:,.2f}")
+        self.console.print(f"Net P/L:          [{net_color}]${dashboard.net:+,.2f}[/{net_color}]")
+        self.console.print(f"ROI:              [{roi_color}]{dashboard.roi:+.2f}%[/{roi_color}]")
+        self.console.print(f"Record:           {record}{win_pct}")
+        self.console.print()
+
+    def show_balances_table(self, balances: dict) -> None:
+        """Quick per-book balance view."""
+        if not balances:
+            self.console.print("\n[yellow]No book balances found. Use 'deposit' to fund a book.[/yellow]\n")
+            return
+
+        self.console.print()
+        table = Table(title="Book Balances", show_lines=True)
+        table.add_column("Book", style="cyan")
+        table.add_column("Balance", justify="right", style="bold")
+
+        for book in settings.SUPPORTED_BOOKS:
+            if book not in balances:
+                continue
+            name = settings.BOOK_DISPLAY_NAMES.get(book, book)
+            bal = balances[book]
+            color = 'green' if bal > 0 else 'red' if bal < 0 else 'dim'
+            table.add_row(name, f"[{color}]${bal:,.2f}[/{color}]")
+
+        total = sum(balances.values())
+        total_color = 'green' if total > 0 else 'red' if total < 0 else 'dim'
+        table.add_row("[bold]Total[/bold]", f"[bold {total_color}]${total:,.2f}[/bold {total_color}]")
+
+        self.console.print(table)
+        self.console.print()
 
     def confirm_action(self, message: str) -> bool:
         """Ask user for confirmation"""

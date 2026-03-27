@@ -48,3 +48,37 @@ class StatsRepository:
                 row = dict(cur.fetchone())
                 from betting.domain.models.stats import PerformanceStats
                 return PerformanceStats(**row)
+
+    def get_per_book_bet_stats(self):
+        """Get win/loss/push counts and net P/L grouped by bookmaker."""
+        with self.get_connection() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute("""
+                    SELECT
+                        bookmaker,
+                        COUNT(*) as total_bets,
+                        COUNT(*) FILTER (WHERE result = 'won') as wins,
+                        COUNT(*) FILTER (WHERE result = 'lost') as losses,
+                        COUNT(*) FILTER (WHERE result = 'push') as pushes,
+                        COALESCE(SUM(profit_loss), 0) as net_pl,
+                        COALESCE(SUM(stake), 0) as total_staked
+                    FROM bets
+                    WHERE result IN ('won', 'lost', 'push')
+                    GROUP BY bookmaker
+                """)
+                return {row['bookmaker']: dict(row) for row in cur.fetchall()}
+
+    def get_yesterday_pl(self):
+        """Get yesterday's P/L by bookmaker."""
+        with self.get_connection() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute("""
+                    SELECT
+                        bookmaker,
+                        COALESCE(SUM(profit_loss), 0) as yesterday_pl
+                    FROM bets
+                    WHERE settled_at::date = CURRENT_DATE - INTERVAL '1 day'
+                      AND result IN ('won', 'lost', 'push')
+                    GROUP BY bookmaker
+                """)
+                return {row['bookmaker']: float(row['yesterday_pl']) for row in cur.fetchall()}

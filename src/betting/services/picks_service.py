@@ -158,6 +158,7 @@ async def resolve_picks(
     win_prob: float = 0.60,
     kelly_fraction: float = 0.25,
     bankroll: float = 1000.0,
+    book_bankrolls: Dict[str, float] = None,
 ) -> List[ResolvedPick]:
     """
     Resolve picks against Odds API: fetch odds, compute Kelly, return ResolvedPick list.
@@ -248,8 +249,9 @@ async def resolve_picks(
             for bk, american in book_odds.items():
                 dec = american_to_decimal(american)
                 kelly_pct = calculate_kelly_criterion(win_prob, dec, kelly_fraction)
+                bk_bankroll = book_bankrolls.get(bk, bankroll) if book_bankrolls else bankroll
                 book_kelly[bk] = kelly_pct * 100
-                book_bet[bk] = kelly_pct * bankroll
+                book_bet[bk] = kelly_pct * bk_bankroll
 
             display_label = _build_display_label(p, api_market)
 

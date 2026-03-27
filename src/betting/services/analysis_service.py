@@ -8,10 +8,12 @@ from ..config.settings import settings
 from ..domain.kelly_calculator import KellyCalculator
 from ..domain.models.bet import KellyBet, PlacedBet
 from ..domain.models.pick import ResolvedPick
+from ..domain.market_mapping import SPORT_KEY_MAP
 from ..infrastructure.api.odds_api_client import OddsAPIClient
 from ..infrastructure.database.repositories.bet_repository import BetRepository
 from ..infrastructure.database.repositories.stats_repository import StatsRepository
 from .picks_service import load_picks, resolve_picks
+from .book_service import BookService
 from ..utils.display import DisplayHelper
 
 
@@ -44,65 +46,82 @@ class AnalysisService:
         self.calculator = KellyCalculator(kelly_fraction=self.kelly_fraction)
         self.bet_repo = BetRepository()
         self.stats_repo = StatsRepository()
+        self.book_service = BookService()
         self.display = DisplayHelper()
         self.console = Console()
 
-    async def analyze_mlb(self) -> List[KellyBet]:
+    async def analyze_sport(self, sport: str) -> List[KellyBet]:
         """
-        Analyze MLB games for positive EV betting opportunities
+        Analyze any sport for positive EV betting opportunities.
+
+        Args:
+            sport: Sport name (e.g. 'mlb', 'nba', 'nfl', 'nhl', 'ncaaf')
 
         Returns:
             List of KellyBet recommendations
         """
-        self.console.print("\n[cyan]Fetching MLB odds...[/cyan]")
-        games = await self.api_client.fetch_mlb_h2h_odds(self.bookmakers)
-
-        if not games:
-            self.console.print("[yellow]No MLB games found.[/yellow]")
+        label = sport.upper()
+        sport_key = SPORT_KEY_MAP.get(sport)
+        if not sport_key:
+            self.console.print(f"[red]Unknown sport: {sport}[/red]")
             return []
 
-        self.console.print(f"[green]Found {len(games)} games with odds.[/green]")
-        return self._analyze_games(games)
+        self.console.print(f"\n[cyan]Fetching {label} odds...[/cyan]")
+        games = await self.api_client.fetch_h2h_odds(sport_key, self.bookmakers)
+
+        if not games:
+            self.console.print(f"[yellow]No {label} games found.[/yellow]")
+            return []
+
+        self.console.print(f"[green]Found {len(games)} {label} games with odds.[/green]")
+        return self._analyze_games(games, sport=label)
+
+    async def analyze_mlb(self) -> List[KellyBet]:
+        """Analyze MLB games."""
+        return await self.analyze_sport("mlb")
 
     async def analyze_nba(self) -> List[KellyBet]:
-        """
-        Analyze NBA games for positive EV betting opportunities
+        """Analyze NBA games."""
+        return await self.analyze_sport("nba")
 
-        Returns:
-            List of KellyBet recommendations
-        """
-        self.console.print("\n[cyan]Fetching NBA odds...[/cyan]")
-        games = await self.api_client.fetch_nba_h2h_odds(self.bookmakers)
+    async def analyze_nfl(self) -> List[KellyBet]:
+        """Analyze NFL games."""
+        return await self.analyze_sport("nfl")
 
-        if not games:
-            self.console.print("[yellow]No NBA games found.[/yellow]")
-            return []
+    async def analyze_nhl(self) -> List[KellyBet]:
+        """Analyze NHL games."""
+        return await self.analyze_sport("nhl")
 
-        self.console.print(f"[green]Found {len(games)} games with odds.[/green]")
-        return self._analyze_games(games)
+    async def analyze_ncaaf(self) -> List[KellyBet]:
+        """Analyze NCAAF games."""
+        return await self.analyze_sport("ncaaf")
 
     async def analyze_all(self) -> List[KellyBet]:
         """
-        Analyze both MLB and NBA games
+        Analyze all supported sports.
 
         Returns:
             Combined list of KellyBet recommendations sorted by EV
         """
-        mlb_bets, nba_bets = await asyncio.gather(
+        results = await asyncio.gather(
             self.analyze_mlb(),
-            self.analyze_nba()
+            self.analyze_nba(),
+            self.analyze_nfl(),
+            self.analyze_nhl(),
+            self.analyze_ncaaf(),
         )
 
-        all_bets = mlb_bets + nba_bets
+        all_bets = [bet for sport_bets in results for bet in sport_bets]
         all_bets.sort(key=lambda x: x.expected_value, reverse=True)
         return all_bets
 
-    def _analyze_games(self, games: List) -> List[KellyBet]:
+    def _analyze_games(self, games: List, sport: str = "") -> List[KellyBet]:
         """
         Run Kelly analysis on games and filter by minimum EV
 
         Args:
             games: List of Game objects
+            sport: Sport label for log messages
 
         Returns:
             Filtered list of KellyBet recommendations
@@ -112,8 +131,9 @@ class AnalysisService:
         # Filter by minimum EV threshold
         filtered = [bet for bet in recommendations if bet.expected_value >= self.min_ev]
 
+        label = f"{sport} " if sport else ""
         self.console.print(
-            f"[green]Found {len(filtered)} bets meeting {self.min_ev}% EV threshold.[/green]"
+            f"[green]Found {len(filtered)} {label}bets meeting {self.min_ev}% EV threshold.[/green]"
         )
         return filtered
 
@@ -128,12 +148,13 @@ class AnalysisService:
             Tuple of (List[KellyBet], List[ResolvedPick])
         """
         # Build the main analysis coroutine
-        if sport == "mlb":
-            analyze_coro = self.analyze_mlb()
-        elif sport == "nba":
-            analyze_coro = self.analyze_nba()
-        else:
+        if sport == "all":
             analyze_coro = self.analyze_all()
+        else:
+            analyze_coro = self.analyze_sport(sport)
+
+        # Get per-book balances for Kelly sizing
+        book_bankrolls = self.book_service.get_book_balances() or None
 
         # Build the picks coroutine
         picks = load_picks()
@@ -145,6 +166,7 @@ class AnalysisService:
                 win_prob=settings.THIRD_PARTY_WIN_PROB,
                 kelly_fraction=self.kelly_fraction,
                 bankroll=self.bankroll,
+                book_bankrolls=book_bankrolls,
             )
             bets, resolved = await asyncio.gather(analyze_coro, picks_coro)
         else:
@@ -236,9 +258,13 @@ class AnalysisService:
         return profit_loss
 
     def show_statistics(self) -> None:
-        """Display betting performance statistics"""
-        stats = self.stats_repo.get_performance_stats()
-        self.display.show_statistics_panel(stats)
+        """Display full financial dashboard, falling back to basic stats."""
+        dashboard = self.book_service.get_dashboard()
+        if dashboard.books:
+            self.display.show_dashboard(dashboard)
+        else:
+            stats = self.stats_repo.get_performance_stats()
+            self.display.show_statistics_panel(stats)
 
     def show_history(self, days: int = 30, result_filter: str = None) -> None:
         """
