@@ -1,6 +1,1 @@
-[
-  {"sport": "mlb", "game": "CLE@CIN", "player": "Shane Bieber", "market": "strikeouts", "line": 3.5, "direction": "over"},
-  {"sport": "nba", "game": "PHX@PHI", "player": "Joel Embiid", "market": "pra", "line": 40.5, "direction": "over"},
-  {"sport": "nba", "game": "LAL@BOS", "market": "moneyline", "team": "Lakers"},
-  {"sport": "nba", "game": "LAL@BOS", "market": "spread", "team": "Lakers", "line": -6.5}
-]
+[]
