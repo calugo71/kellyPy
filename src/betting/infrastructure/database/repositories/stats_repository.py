@@ -68,6 +68,26 @@ class StatsRepository:
                 """)
                 return {row['bookmaker']: dict(row) for row in cur.fetchall()}
 
+    def get_per_sport_stats(self):
+        """Get win/loss/push counts and P/L grouped by sport."""
+        with self.get_connection() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute("""
+                    SELECT
+                        COALESCE(sport, 'unknown') as sport,
+                        COUNT(*) as total,
+                        COUNT(*) FILTER (WHERE result = 'won') as wins,
+                        COUNT(*) FILTER (WHERE result = 'lost') as losses,
+                        COUNT(*) FILTER (WHERE result = 'push') as pushes,
+                        COALESCE(SUM(stake), 0) as staked,
+                        COALESCE(SUM(profit_loss), 0) as pl
+                    FROM bets
+                    WHERE result IN ('won', 'lost', 'push')
+                    GROUP BY COALESCE(sport, 'unknown')
+                    ORDER BY sport
+                """)
+                return {row['sport']: dict(row) for row in cur.fetchall()}
+
     def get_yesterday_pl(self):
         """Get yesterday's P/L by bookmaker."""
         with self.get_connection() as conn:

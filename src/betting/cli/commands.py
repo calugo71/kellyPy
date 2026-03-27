@@ -182,6 +182,56 @@ def withdraw(book, amount, note):
 
 
 @cli.command()
+def audit():
+    """Show Kelly betting audit with per-sport performance and suggestions."""
+    from ..infrastructure.database.repositories.stats_repository import StatsRepository
+
+    stats_repo = StatsRepository()
+    display = DisplayHelper()
+    per_sport = stats_repo.get_per_sport_stats()
+
+    if not per_sport:
+        console.print("\n[yellow]No settled bets found.[/yellow]\n")
+        return
+
+    audit_rows = []
+    for sport, s in per_sport.items():
+        wins, losses, pushes = int(s['wins']), int(s['losses']), int(s['pushes'])
+        total = int(s['total'])
+        staked = float(s['staked'])
+        pl = float(s['pl'])
+
+        decided = wins + losses
+        win_pct = (wins / decided * 100) if decided > 0 else 0.0
+        roi = (pl / staked * 100) if staked > 0 else 0.0
+        record = f"{wins}-{losses}" + (f"-{pushes}" if pushes else "")
+
+        current_kelly = settings.get_kelly_fraction(sport)
+
+        if total < 10:
+            suggested = "Need more data"
+        elif win_pct > 70:
+            suggested = min(current_kelly + 0.05, 0.50)
+        elif win_pct >= 60:
+            suggested = current_kelly
+        elif win_pct >= 50:
+            suggested = max(current_kelly - 0.05, 0.10)
+        else:
+            suggested = max(current_kelly - 0.10, 0.10)
+
+        audit_rows.append({
+            'sport': sport,
+            'record': record,
+            'win_pct': win_pct,
+            'roi': roi,
+            'current_kelly': current_kelly,
+            'suggested_kelly': suggested,
+        })
+
+    display.show_audit_table(audit_rows)
+
+
+@cli.command()
 def balances():
     """Show current balance for each sportsbook."""
     book_service = BookService()

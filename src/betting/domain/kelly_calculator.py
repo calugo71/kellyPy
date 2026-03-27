@@ -51,13 +51,14 @@ class KellyCalculator:
             "away": avg_away / total
         }
     
-    def find_best_bets(self, games: List) -> List:
+    def find_best_bets(self, games: List, sport: str = None) -> List:
         """
         Find positive expected value bets using Kelly Criterion
-        
+
         Args:
             games: List of Game objects
-        
+            sport: Sport label to stamp on each recommendation
+
         Returns:
             List of KellyBet recommendations sorted by EV
         """
@@ -92,7 +93,8 @@ class KellyCalculator:
                         win_probability=true_probs["home"],
                         kelly_fraction=self.kelly_fraction,
                         bet_size_pct=home_kelly * 100,
-                        expected_value=home_ev * 100
+                        expected_value=home_ev * 100,
+                        sport=sport
                     ))
 
                 # Check away team
@@ -116,7 +118,8 @@ class KellyCalculator:
                         win_probability=true_probs["away"],
                         kelly_fraction=self.kelly_fraction,
                         bet_size_pct=away_kelly * 100,
-                        expected_value=away_ev * 100
+                        expected_value=away_ev * 100,
+                        sport=sport
                     ))
         
         # Sort by expected value (highest first)

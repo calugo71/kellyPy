@@ -17,6 +17,7 @@ class KellyBet(BaseModel):
     kelly_fraction: float
     bet_size_pct: float
     expected_value: float
+    sport: Optional[str] = None
 
 class PlacedBet(BaseModel):
     """Record of a placed bet"""
@@ -35,3 +36,4 @@ class PlacedBet(BaseModel):
     result: Optional[str] = None  # 'won', 'lost', 'push', 'pending'
     profit_loss: Optional[float] = None
     settled_at: Optional[datetime] = None
+    sport: Optional[str] = None

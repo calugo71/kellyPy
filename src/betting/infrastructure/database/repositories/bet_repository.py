@@ -47,15 +47,16 @@ class BetRepository:
                     INSERT INTO bets (
                         game_id, home_team, away_team, commence_time, bet_team,
                         bookmaker, odds, stake, win_probability, expected_value,
-                        placed_at, result, profit_loss, settled_at
+                        placed_at, result, profit_loss, settled_at, sport
                     ) VALUES (
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                     ) RETURNING bet_id
                 """, (
                     bet.game_id, bet.home_team, bet.away_team, bet.commence_time,
                     bet.bet_team, bet.bookmaker, bet.odds, bet.stake,
                     bet.win_probability, bet.expected_value, bet.placed_at,
-                    bet.result or 'pending', bet.profit_loss, bet.settled_at
+                    bet.result or 'pending', bet.profit_loss, bet.settled_at,
+                    bet.sport
                 ))
                 bet_id = cur.fetchone()[0]
                 return bet_id

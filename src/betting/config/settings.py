@@ -1,7 +1,7 @@
 # Purpose: Application configuration and environment variables.
 
 import os
-from typing import Dict
+from typing import Dict, Optional
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     DEFAULT_BANKROLL: float = 1000.0
     DEFAULT_KELLY_FRACTION: float = 0.25
     DEFAULT_MIN_EV: float = 1.0
+
+    # Per-sport Kelly fractions (default to global DEFAULT_KELLY_FRACTION)
+    KELLY_MLB: Optional[float] = None
+    KELLY_NBA: Optional[float] = None
+    KELLY_NFL: Optional[float] = None
+    KELLY_NHL: Optional[float] = None
+    KELLY_NCAAF: Optional[float] = None
 
     # Third-party picks
     THIRD_PARTY_WIN_PROB: float = 0.60
@@ -45,6 +52,18 @@ class Settings(BaseSettings):
         env_file = ".env"
         case_sensitive = True
     
+    def get_kelly_fraction(self, sport: str) -> float:
+        """Get Kelly fraction for a specific sport, falling back to global default."""
+        sport_map = {
+            'MLB': self.KELLY_MLB,
+            'NBA': self.KELLY_NBA,
+            'NFL': self.KELLY_NFL,
+            'NHL': self.KELLY_NHL,
+            'NCAAF': self.KELLY_NCAAF,
+        }
+        fraction = sport_map.get(sport.upper())
+        return fraction if fraction is not None else self.DEFAULT_KELLY_FRACTION
+
     @property
     def db_config(self) -> Dict[str, str]:
         """Get database configuration as dict"""

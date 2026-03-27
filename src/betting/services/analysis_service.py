@@ -66,6 +66,10 @@ class AnalysisService:
             self.console.print(f"[red]Unknown sport: {sport}[/red]")
             return []
 
+        # Use per-sport Kelly fraction
+        sport_kelly = settings.get_kelly_fraction(label)
+        calculator = KellyCalculator(kelly_fraction=sport_kelly)
+
         self.console.print(f"\n[cyan]Fetching {label} odds...[/cyan]")
         games = await self.api_client.fetch_h2h_odds(sport_key, self.bookmakers)
 
@@ -74,7 +78,7 @@ class AnalysisService:
             return []
 
         self.console.print(f"[green]Found {len(games)} {label} games with odds.[/green]")
-        return self._analyze_games(games, sport=label)
+        return self._analyze_games(games, sport=label, calculator=calculator)
 
     async def analyze_mlb(self) -> List[KellyBet]:
         """Analyze MLB games."""
@@ -115,18 +119,20 @@ class AnalysisService:
         all_bets.sort(key=lambda x: x.expected_value, reverse=True)
         return all_bets
 
-    def _analyze_games(self, games: List, sport: str = "") -> List[KellyBet]:
+    def _analyze_games(self, games: List, sport: str = "", calculator: KellyCalculator = None) -> List[KellyBet]:
         """
         Run Kelly analysis on games and filter by minimum EV
 
         Args:
             games: List of Game objects
             sport: Sport label for log messages
+            calculator: Optional sport-specific KellyCalculator
 
         Returns:
             Filtered list of KellyBet recommendations
         """
-        recommendations = self.calculator.find_best_bets(games)
+        calc = calculator or self.calculator
+        recommendations = calc.find_best_bets(games, sport=sport or None)
 
         # Filter by minimum EV threshold
         filtered = [bet for bet in recommendations if bet.expected_value >= self.min_ev]
@@ -207,7 +213,8 @@ class AnalysisService:
             stake=stake,
             win_probability=bet.win_probability,
             expected_value=bet.expected_value,
-            result='pending'
+            result='pending',
+            sport=bet.sport
         )
 
         bet_id = self.bet_repo.save(placed_bet)

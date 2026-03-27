@@ -35,8 +35,14 @@ class DatabaseConnection:
                         result VARCHAR(20),
                         profit_loss DECIMAL(10, 2),
                         settled_at TIMESTAMP,
+                        sport VARCHAR(10),
                         CONSTRAINT chk_result CHECK (result IN ('won', 'lost', 'push', 'pending', NULL))
                     )
+                """)
+
+                # Migration: add sport column to existing tables
+                cur.execute("""
+                    ALTER TABLE bets ADD COLUMN IF NOT EXISTS sport VARCHAR(10)
                 """)
                 
                 # Create transactions table
@@ -59,6 +65,9 @@ class DatabaseConnection:
                 """)
                 cur.execute("""
                     CREATE INDEX IF NOT EXISTS idx_bets_result ON bets(result)
+                """)
+                cur.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_bets_sport ON bets(sport)
                 """)
                 cur.execute("""
                     CREATE INDEX IF NOT EXISTS idx_transactions_book ON transactions(book)

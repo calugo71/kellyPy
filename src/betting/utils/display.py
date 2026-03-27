@@ -285,6 +285,49 @@ class DisplayHelper:
         self.console.print(table)
         self.console.print()
 
+    def show_audit_table(self, audit_rows: list) -> None:
+        """
+        Display Kelly audit table with per-sport performance and suggestions.
+
+        Args:
+            audit_rows: List of dicts with keys: sport, record, win_pct, roi,
+                        current_kelly, suggested_kelly
+        """
+        if not audit_rows:
+            self.console.print("\n[yellow]No settled bets to audit.[/yellow]\n")
+            return
+
+        table = Table(title="\nKelly Betting Audit", show_lines=True)
+        table.add_column("Sport", style="cyan")
+        table.add_column("Record", justify="center")
+        table.add_column("Win %", justify="right")
+        table.add_column("ROI", justify="right")
+        table.add_column("Current Kelly", justify="right")
+        table.add_column("Suggested Kelly", justify="right")
+
+        for row in audit_rows:
+            win_color = 'green' if row['win_pct'] >= 60 else 'yellow' if row['win_pct'] >= 50 else 'red'
+            roi_color = 'green' if row['roi'] > 0 else 'red'
+            suggestion = row['suggested_kelly']
+            if isinstance(suggestion, str):
+                sug_display = f"[dim]{suggestion}[/dim]"
+            else:
+                changed = suggestion != row['current_kelly']
+                sug_color = 'green' if suggestion > row['current_kelly'] else 'red' if suggestion < row['current_kelly'] else 'dim'
+                sug_display = f"[{sug_color}]{suggestion:.2f}[/{sug_color}]"
+
+            table.add_row(
+                row['sport'],
+                row['record'],
+                f"[{win_color}]{row['win_pct']:.1f}%[/{win_color}]",
+                f"[{roi_color}]{row['roi']:+.1f}%[/{roi_color}]",
+                f"{row['current_kelly']:.2f}",
+                sug_display,
+            )
+
+        self.console.print(table)
+        self.console.print()
+
     def confirm_action(self, message: str) -> bool:
         """Ask user for confirmation"""
         return Confirm.ask(message)
