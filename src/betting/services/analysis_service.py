@@ -281,10 +281,5 @@ class AnalysisService:
             days: Number of days to look back
             result_filter: Optional filter by result ('won', 'lost', 'push', 'pending')
         """
-        from datetime import datetime, timedelta
-
-        start_date = datetime.now() - timedelta(days=days)
-        end_date = datetime.now()
-
-        bets = self.bet_repo.find_by_date_range(start_date, end_date, result_filter)
+        bets = self.bet_repo.find_by_date_range(days=days, result_filter=result_filter)
         self.display.show_bet_history_table(bets)

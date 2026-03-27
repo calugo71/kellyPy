@@ -75,13 +75,15 @@ class DisplayHelper:
         table = Table(show_lines=True)
         table.add_column("ID", width=4)
         table.add_column("Date", width=10)
-        table.add_column("Team", style="cyan")
         table.add_column("Book", style="magenta")
+        table.add_column("Sport", width=5)
+        table.add_column("Game", style="cyan")
+        table.add_column("Bet", style="cyan")
         table.add_column("Odds", justify="right")
         table.add_column("Stake", justify="right")
         table.add_column("Result", justify="center")
         table.add_column("P/L", justify="right")
-        
+
         for bet in bets:
             result_color = {
                 'won': 'green',
@@ -89,21 +91,34 @@ class DisplayHelper:
                 'push': 'yellow',
                 'pending': 'dim'
             }.get(bet.result, 'white')
-            
-            pl_str = f"${bet.profit_loss:+.2f}" if bet.profit_loss is not None else "-"
+
+            if bet.profit_loss is not None:
+                sign = "+" if bet.profit_loss >= 0 else "-"
+                pl_str = f"{sign}${abs(bet.profit_loss):.2f}"
+            else:
+                pl_str = "-"
             pl_color = 'green' if bet.profit_loss and bet.profit_loss > 0 else 'red' if bet.profit_loss and bet.profit_loss < 0 else 'dim'
-            
+
+            # Use description if available, fall back to bet_team
+            bet_label = bet.description or bet.bet_team or "-"
+            game_label = "-"
+            if bet.away_team and bet.home_team:
+                game_label = f"{bet.away_team} @ {bet.home_team}"
+            book_name = settings.BOOK_DISPLAY_NAMES.get(bet.bookmaker, bet.bookmaker)
+
             table.add_row(
                 str(bet.bet_id),
                 bet.placed_at.strftime('%Y-%m-%d'),
-                bet.bet_team,
-                bet.bookmaker,
+                book_name,
+                (bet.sport or "-").upper(),
+                game_label,
+                bet_label,
                 f"{bet.odds:+.0f}",
                 f"${bet.stake:.2f}",
                 f"[{result_color}]{bet.result or 'pending'}[/{result_color}]",
                 f"[{pl_color}]{pl_str}[/{pl_color}]"
             )
-        
+
         self.console.print(table)
     
     def show_statistics_panel(self, stats) -> None:

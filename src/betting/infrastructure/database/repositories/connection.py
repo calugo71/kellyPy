@@ -21,16 +21,17 @@ class DatabaseConnection:
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS bets (
                         bet_id SERIAL PRIMARY KEY,
-                        game_id VARCHAR(255) NOT NULL,
-                        home_team VARCHAR(255) NOT NULL,
-                        away_team VARCHAR(255) NOT NULL,
-                        commence_time TIMESTAMP NOT NULL,
-                        bet_team VARCHAR(255) NOT NULL,
+                        game_id VARCHAR(255),
+                        home_team VARCHAR(255),
+                        away_team VARCHAR(255),
+                        commence_time TIMESTAMP,
+                        bet_team VARCHAR(255),
                         bookmaker VARCHAR(100) NOT NULL,
                         odds DECIMAL(10, 2) NOT NULL,
                         stake DECIMAL(10, 2) NOT NULL,
                         win_probability DECIMAL(5, 4),
                         expected_value DECIMAL(10, 4),
+                        description TEXT,
                         placed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                         result VARCHAR(20),
                         profit_loss DECIMAL(10, 2),
@@ -40,10 +41,15 @@ class DatabaseConnection:
                     )
                 """)
 
-                # Migration: add sport column to existing tables
-                cur.execute("""
-                    ALTER TABLE bets ADD COLUMN IF NOT EXISTS sport VARCHAR(10)
-                """)
+                # Migrations for existing tables
+                cur.execute("ALTER TABLE bets ADD COLUMN IF NOT EXISTS sport VARCHAR(10)")
+                cur.execute("ALTER TABLE bets ADD COLUMN IF NOT EXISTS description TEXT")
+                # Relax NOT NULL constraints for manual bet recording
+                cur.execute("ALTER TABLE bets ALTER COLUMN game_id DROP NOT NULL")
+                cur.execute("ALTER TABLE bets ALTER COLUMN home_team DROP NOT NULL")
+                cur.execute("ALTER TABLE bets ALTER COLUMN away_team DROP NOT NULL")
+                cur.execute("ALTER TABLE bets ALTER COLUMN commence_time DROP NOT NULL")
+                cur.execute("ALTER TABLE bets ALTER COLUMN bet_team DROP NOT NULL")
                 
                 # Create transactions table
                 cur.execute("""

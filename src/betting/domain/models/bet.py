@@ -22,16 +22,17 @@ class KellyBet(BaseModel):
 class PlacedBet(BaseModel):
     """Record of a placed bet"""
     bet_id: Optional[int] = None
-    game_id: str
-    home_team: str
-    away_team: str
-    commence_time: datetime
-    bet_team: str
+    game_id: Optional[str] = None
+    home_team: Optional[str] = None
+    away_team: Optional[str] = None
+    commence_time: Optional[datetime] = None
+    bet_team: Optional[str] = None
     bookmaker: str
     odds: float
     stake: float
-    win_probability: float
-    expected_value: float
+    win_probability: Optional[float] = None
+    expected_value: Optional[float] = None
+    description: Optional[str] = None  # e.g. "Embiid O 40.5 PRA"
     placed_at: datetime = Field(default_factory=datetime.now)
     result: Optional[str] = None  # 'won', 'lost', 'push', 'pending'
     profit_loss: Optional[float] = None

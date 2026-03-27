@@ -125,7 +125,9 @@ def settle():
     service.display.show_bet_history_table(pending)
 
     for bet in pending:
-        console.print(f"\nBet #{bet.bet_id}: {bet.bet_team} @ {bet.bookmaker} (${bet.stake:.2f})")
+        label = bet.description or bet.bet_team or "unknown"
+        book_name = settings.BOOK_DISPLAY_NAMES.get(bet.bookmaker, bet.bookmaker)
+        console.print(f"\nBet #{bet.bet_id}: {label} on {book_name} (${bet.stake:.2f} @ {bet.odds:+.0f})")
         result = service.display.prompt_bet_result()
 
         if result != 'skip':
@@ -229,6 +231,66 @@ def audit():
         })
 
     display.show_audit_table(audit_rows)
+
+
+@cli.command()
+def record():
+    """Interactively record a placed bet."""
+    from rich.prompt import Prompt
+    from datetime import datetime
+    from ..domain.models.bet import PlacedBet
+    from ..infrastructure.database.repositories.bet_repository import BetRepository
+
+    console.print("\n[bold cyan]Record a Bet[/bold cyan]\n")
+
+    # Book
+    book_input = Prompt.ask(
+        "Book", choices=['dk', 'fd', 'mg', 'cz']
+    )
+    book = settings.BOOK_SHORT_CODES[book_input]
+
+    # Sport
+    sport = Prompt.ask(
+        "Sport", choices=['nba', 'nhl', 'mlb', 'nfl', 'ncaab', 'ncaaf']
+    )
+
+    # Game
+    game = Prompt.ask("Game (e.g. PHX@PHI)")
+    away, home = None, None
+    if "@" in game:
+        parts = game.split("@")
+        away = parts[0].strip()
+        home = parts[1].strip()
+
+    # Bet description
+    description = Prompt.ask("Bet (e.g. Embiid O 40.5 PRA)")
+
+    # Odds
+    odds_input = Prompt.ask("Odds (American, e.g. -110 or +150)")
+    odds = float(odds_input)
+
+    # Stake
+    stake_input = Prompt.ask("Stake ($)")
+    stake = float(stake_input)
+
+    placed_bet = PlacedBet(
+        bookmaker=book,
+        sport=sport.upper(),
+        home_team=home,
+        away_team=away,
+        description=description,
+        odds=odds,
+        stake=stake,
+        result='pending',
+    )
+
+    repo = BetRepository()
+    bet_id = repo.save(placed_bet)
+    book_name = settings.BOOK_DISPLAY_NAMES.get(book, book)
+    console.print(
+        f"\n[green]Bet #{bet_id} recorded: {description} on {book_name} "
+        f"(${stake:.2f} @ {odds:+.0f})[/green]\n"
+    )
 
 
 @cli.command()
