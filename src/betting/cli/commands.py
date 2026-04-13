@@ -49,15 +49,27 @@ def init_db():
               help=f'Minimum EV percentage (default: {settings.DEFAULT_MIN_EV}%)')
 @click.option('--bookmakers', '-m', type=str, default=None,
               help='Comma-separated list of bookmakers')
-def analyze(sport, bankroll, kelly_fraction, min_ev, bookmakers):
+@click.option('--book-bankrolls', '-bb', type=str, default=None,
+              help='Per-book bankrolls as comma-separated values in order: dk,fd,cz,mg')
+def analyze(sport, bankroll, kelly_fraction, min_ev, bookmakers, book_bankrolls):
     """Analyze games and show positive EV betting opportunities."""
     bookmaker_list = bookmakers.split(',') if bookmakers else None
+
+    parsed_bankrolls = None
+    if book_bankrolls:
+        book_order = ['draftkings', 'fanduel', 'caesars', 'betmgm']
+        values = [float(v.strip()) for v in book_bankrolls.split(',')]
+        if len(values) != 4:
+            console.print("[red]--book-bankrolls requires exactly 4 values (dk,fd,cz,mg)[/red]")
+            raise click.Abort()
+        parsed_bankrolls = dict(zip(book_order, values))
 
     service = AnalysisService(
         bankroll=bankroll,
         kelly_fraction=kelly_fraction,
         min_ev=min_ev,
-        bookmakers=bookmaker_list
+        bookmakers=bookmaker_list,
+        book_bankrolls=parsed_bankrolls,
     )
 
     console.print(f"\n[bold cyan]Kelly Betting Analyzer[/bold cyan]")

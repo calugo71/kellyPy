@@ -35,12 +35,14 @@ class AnalysisService:
         bankroll: float = None,
         kelly_fraction: float = None,
         min_ev: float = None,
-        bookmakers: List[str] = None
+        bookmakers: List[str] = None,
+        book_bankrolls: dict = None,
     ):
         self.bankroll = bankroll or settings.DEFAULT_BANKROLL
         self.kelly_fraction = kelly_fraction or settings.DEFAULT_KELLY_FRACTION
         self.min_ev = min_ev or settings.DEFAULT_MIN_EV
         self.bookmakers = bookmakers or self.DEFAULT_BOOKMAKERS
+        self._book_bankrolls = book_bankrolls
 
         self.api_client = OddsAPIClient()
         self.calculator = KellyCalculator(kelly_fraction=self.kelly_fraction)
@@ -159,8 +161,11 @@ class AnalysisService:
         else:
             analyze_coro = self.analyze_sport(sport)
 
-        # Get per-book balances for Kelly sizing
-        book_bankrolls = self.book_service.get_book_balances() or None
+        # Get per-book balances for Kelly sizing (skip DB when provided via CLI)
+        if self._book_bankrolls:
+            book_bankrolls = self._book_bankrolls
+        else:
+            book_bankrolls = self.book_service.get_book_balances() or None
 
         # Build the picks coroutine
         picks = load_picks()
