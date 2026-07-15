@@ -1,3 +1,8 @@
+---
+name: security-audit
+description: Run a comprehensive security audit covering OWASP Top 10 patterns, dependency CVEs, hardcoded secrets, and configuration weaknesses, with severity-ranked findings
+---
+
 # Security Audit Skill
 
 Comprehensive security analysis covering common vulnerability patterns, dependency risks, and configuration weaknesses.

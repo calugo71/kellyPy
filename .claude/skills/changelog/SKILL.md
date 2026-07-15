@@ -1,3 +1,8 @@
+---
+name: changelog
+description: Generate a Keep a Changelog-format changelog entry from git commit history since the last tag or a given range
+---
+
 # Changelog Generator Skill
 
 Generate well-structured changelogs from git commit history following the Keep a Changelog specification.
