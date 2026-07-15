@@ -1,5 +1,7 @@
 # Purpose: Constants mapping user shorthand to Odds API market keys
 
+from typing import Dict, List
+
 # User shorthand -> Odds API market key
 MARKET_MAP = {
     "moneyline": "h2h",
@@ -33,6 +35,33 @@ MARKET_MAP = {
 
 # Markets fetched via /v4/sports/{sport}/odds/ (game-level)
 GAME_LEVEL_MARKETS = {"h2h", "spreads", "totals"}
+
+# User shorthands that resolve via game-level odds (everything else is a player prop)
+GAME_LEVEL_SHORTHANDS = {"moneyline", "spread", "total"}
+
+# Sport shorthand -> market shorthands valid for that sport (keys of MARKET_MAP)
+SPORT_MARKETS: Dict[str, List[str]] = {
+    "mlb": [
+        "moneyline", "spread", "total",
+        "strikeouts", "hits_allowed", "walks", "earned_runs", "outs",
+        "batter_hits", "batter_runs", "batter_rbis", "batter_bases",
+        "batter_strikeouts", "batter_walks", "batter_stolen_bases",
+        "batter_home_runs",
+    ],
+    "nba": [
+        "moneyline", "spread", "total",
+        "points", "rebounds", "assists", "pra", "pts+reb", "pts+ast",
+        "reb+ast", "threes", "blocks", "steals", "turnovers",
+    ],
+    "nfl": ["moneyline", "spread", "total"],
+    "nhl": ["moneyline", "spread", "total"],
+    "ncaab": [
+        "moneyline", "spread", "total",
+        "points", "rebounds", "assists", "pra", "pts+reb", "pts+ast",
+        "reb+ast", "threes", "blocks", "steals", "turnovers",
+    ],
+    "ncaaf": ["moneyline", "spread", "total"],
+}
 
 # Odds API market key -> short display label
 MARKET_DISPLAY_SHORT = {

@@ -7,6 +7,7 @@ from rich.console import Console
 from ..config.settings import settings
 from ..services.analysis_service import AnalysisService
 from ..services.book_service import BookService
+from ..services.pick_builder_service import run_pick_builder
 from ..infrastructure.database.repositories.connection import DatabaseConnection
 from ..utils.display import DisplayHelper
 
@@ -303,6 +304,23 @@ def record():
         f"\n[green]Bet #{bet_id} recorded: {description} on {book_name} "
         f"(${stake:.2f} @ {odds:+.0f})[/green]\n"
     )
+
+
+@cli.command()
+@click.option('--sport', '-s', type=click.Choice(['mlb', 'nba', 'nfl', 'nhl', 'ncaab', 'ncaaf']),
+              default=None, help='Sport to add picks for (prompted if omitted)')
+def pick(sport):
+    """Interactively build third-party picks (no database required).
+
+    Prompts for sport, game, market, player, and bet details, where every
+    choice is a typeable lookup over real Odds API values (cached daily in
+    data/cache/). Appends entries to data/third_party_picks.json for use
+    by the analyze command.
+    """
+    try:
+        asyncio.run(run_pick_builder(sport))
+    except KeyboardInterrupt:
+        console.print("\n[dim]Cancelled.[/dim]\n")
 
 
 @cli.command()

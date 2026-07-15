@@ -1,6 +1,6 @@
 # Purpose: Display helpers for Rich terminal output
 
-from typing import List
+from typing import List, Optional
 from rich.console import Console
 from rich.table import Table
 from rich.prompt import Prompt, Confirm
@@ -342,6 +342,134 @@ class DisplayHelper:
 
         self.console.print(table)
         self.console.print()
+
+    def select_from_list(
+        self, title: str, options: List[str], details: Optional[List[str]] = None
+    ) -> Optional[str]:
+        """
+        Display a numbered table of options with a typeable lookup prompt.
+
+        Accepts a number to select, free text to search (case-insensitive
+        prefix match first, then substring; a single hit selects it, several
+        hits re-render the filtered table), or 'q' to cancel.
+
+        Args:
+            title: Table title
+            options: List of option strings to choose from
+            details: Optional detail strings aligned with options
+
+        Returns:
+            The selected option string, or None if cancelled
+        """
+        if not options:
+            self.console.print(f"\n[yellow]No options available for {title}.[/yellow]")
+            return None
+
+        if details:
+            pairs = list(zip(options, details))
+        else:
+            pairs = [(opt, None) for opt in options]
+        current = pairs
+
+        while True:
+            table = Table(title=f"\n{title}")
+            table.add_column("#", style="dim", width=4)
+            table.add_column("Option", style="cyan")
+            if details:
+                table.add_column("Detail", style="dim")
+
+            for idx, (opt, det) in enumerate(current, 1):
+                row = [str(idx), opt]
+                if details:
+                    row.append(det or "")
+                table.add_row(*row)
+
+            self.console.print(table)
+
+            try:
+                answer = Prompt.ask("Enter # or type to search (or 'q' to cancel)").strip()
+            except KeyboardInterrupt:
+                return None
+
+            if answer.lower() == 'q':
+                return None
+
+            if not answer:
+                continue
+
+            if answer.isdigit():
+                idx = int(answer) - 1
+                if 0 <= idx < len(current):
+                    return current[idx][0]
+                self.console.print("[red]Invalid selection.[/red]")
+                continue
+
+            answer_lower = answer.lower()
+            matches = [p for p in current if p[0].lower().startswith(answer_lower)]
+            if not matches:
+                matches = [p for p in current if answer_lower in p[0].lower()]
+
+            if len(matches) == 1:
+                return matches[0][0]
+            if len(matches) > 1:
+                current = matches
+                continue
+
+            self.console.print(f"[yellow]No match for '{answer}'.[/yellow]")
+
+    def select_line(self, prompt_label: str, points: List[float]) -> Optional[float]:
+        """
+        Display real book-offered line values and prompt for a selection.
+
+        Accepts a number to select from the list, a free-typed float (with a
+        warning if the line is not offered by any book), or 'q' to cancel.
+
+        Args:
+            prompt_label: Label describing the lines being selected
+            points: Line values offered by the books (deduped and sorted here)
+
+        Returns:
+            The selected line value, or None if cancelled
+        """
+        unique_points = sorted(set(points))
+
+        if unique_points:
+            table = Table(title=f"\n{prompt_label}")
+            table.add_column("#", style="dim", width=4)
+            table.add_column("Line", style="cyan", justify="right")
+            for idx, pt in enumerate(unique_points, 1):
+                table.add_row(str(idx), str(pt))
+            self.console.print(table)
+        else:
+            self.console.print(
+                f"\n[yellow]No book-offered lines found for {prompt_label}.[/yellow]"
+            )
+
+        while True:
+            try:
+                answer = Prompt.ask("Enter # or type a line (or 'q' to cancel)").strip()
+            except KeyboardInterrupt:
+                return None
+
+            if answer.lower() == 'q':
+                return None
+
+            if answer.isdigit() and unique_points:
+                idx = int(answer) - 1
+                if 0 <= idx < len(unique_points):
+                    return unique_points[idx]
+
+            try:
+                value = float(answer)
+            except ValueError:
+                self.console.print("[red]Enter a number from the list, a line value, or 'q'.[/red]")
+                continue
+
+            if value not in unique_points:
+                self.console.print(
+                    f"[yellow]Warning: {value} is not offered by any book and will not resolve.[/yellow]"
+                )
+            return value
 
     def confirm_action(self, message: str) -> bool:
         """Ask user for confirmation"""

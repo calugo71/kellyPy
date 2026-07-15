@@ -23,6 +23,10 @@ PICKS_FILE = os.path.join(
 
 BOOKS = ["draftkings", "fanduel", "caesars", "betmgm"]
 
+# Always fetch all game-level markets so the daily cache file is shared
+# between 'pick' and 'analyze' regardless of which markets picks need.
+GAME_ODDS_MARKETS = "h2h,spreads,totals"
+
 console = Console()
 
 
@@ -59,7 +63,7 @@ def _build_display_label(pick: ThirdPartyPick, api_market: str) -> str:
     return " ".join(parts)
 
 
-def _extract_odds_for_pick(
+def extract_odds_for_pick(
     pick: ThirdPartyPick,
     api_market: str,
     event_odds_data: Dict,
@@ -199,8 +203,7 @@ async def resolve_picks(
         # Fetch game-level odds in one call if needed
         game_odds_data: List[Dict] = []
         if game_markets_needed:
-            markets_str = ",".join(sorted(game_markets_needed))
-            game_odds_data = await api_client.fetch_game_odds(sport_key, markets_str, BOOKS)
+            game_odds_data = await api_client.fetch_game_odds(sport_key, GAME_ODDS_MARKETS, BOOKS)
 
         # Build event_id -> odds_data lookup from game-level fetch
         event_odds_map: Dict[str, Dict] = {}
@@ -210,7 +213,13 @@ async def resolve_picks(
         # Resolve each pick
         for p in sport_pick_list:
             api_market = MARKET_MAP.get(p.market.lower(), p.market)
-            event = match_game_to_event(p.game, sport, events)
+
+            # Prefer direct event_id match, fall back to game-string matching
+            event = None
+            if p.event_id:
+                event = next((ev for ev in events if ev.get("id") == p.event_id), None)
+            if not event:
+                event = match_game_to_event(p.game, sport, events)
 
             if not event:
                 console.print(f"[yellow]Could not match game '{p.game}' for {sport}.[/yellow]")
@@ -235,7 +244,7 @@ async def resolve_picks(
                 )
                 continue
 
-            book_odds = _extract_odds_for_pick(p, api_market, odds_data)
+            book_odds = extract_odds_for_pick(p, api_market, odds_data)
             if not book_odds:
                 console.print(
                     f"[yellow]No matching odds for pick: {p.game} {p.market}.[/yellow]"

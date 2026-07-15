@@ -13,6 +13,7 @@ class ThirdPartyPick(BaseModel):
     player: Optional[str] = None
     team: Optional[str] = None
     line: Optional[float] = None
+    event_id: Optional[str] = None
 
 
 class ResolvedPick(BaseModel):

@@ -37,6 +37,10 @@ kelly-betting analyze -m draftkings,fanduel
 # Third-party picks are automatically included when data/third_party_picks.json exists
 # They display as a separate grid below the main recommendations
 
+# Interactively build third-party picks from real Odds API values (no database required)
+kelly-betting pick
+kelly-betting pick --sport mlb
+
 # Manage book bankrolls (books: dk, fd, mg, cz)
 kelly-betting deposit dk 500
 kelly-betting deposit fd 500 --note "Initial deposit"
@@ -84,7 +88,15 @@ Environment variables (in `.env`):
 
 ## Third-Party Picks
 
-Add picks from X/Discord to `data/third_party_picks.json` (date auto-assigned to today):
+The recommended way to add picks is the interactive builder, which selects
+real games, players, and lines from cached Odds API data and requires no
+database:
+
+```bash
+kelly-betting pick
+```
+
+Alternatively, add picks from X/Discord by hand to `data/third_party_picks.json` (date auto-assigned to today; see `data/PICKS_KEY.md` for the full key):
 
 ```json
 [
