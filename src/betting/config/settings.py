@@ -1,6 +1,5 @@
 # Purpose: Application configuration and environment variables.
 
-import os
 from typing import Dict, Optional
 from pydantic_settings import BaseSettings
 
@@ -47,11 +46,11 @@ class Settings(BaseSettings):
         'betmgm': 'BetMGM',
         'caesars': 'Caesars',
     }
-    
+
     class Config:
         env_file = ".env"
         case_sensitive = True
-    
+
     def get_kelly_fraction(self, sport: str) -> float:
         """Get Kelly fraction for a specific sport, falling back to global default."""
         sport_map = {
